@@ -97,7 +97,9 @@ partnership) only `nip`, `nazwa`, `typ`, `forma`, `miejscowosc` and `status`
 ## Error handling
 
 - Unknown entity → `404`. NIP with an invalid checksum → `400`. Handle both;
-  do not assume every NIP has an entry.
+  do not assume every NIP has an entry. In the status-only mode below, a number
+  that is not in the register comes back as `200` with `statusVatCode:
+  "not_registered"`.
 - Too many requests → `429` (wait 10 seconds).
 - The full Ministry of Finance register refuses the query (daily limit) or is down →
   `/nip/{nip}` asks a second Ministry API that gives the VAT status alone. The answer
@@ -108,9 +110,10 @@ partnership) only `nip`, `nazwa`, `typ`, `forma`, `miejscowosc` and `status`
 - About 180 large companies from `https://skanfirmy.pl/firmy` also get their KRS data
   in that case: `source` is `krs+status`, or `krs-only` when the status is not
   available either.
-- If the second API does not answer, and always for `/nips/{list}` and
-  `POST /rachunek`, the answer is `503` with `Retry-After` (the Ministry refused) or
-  `502` without it (network error or a Ministry server error). Try again later.
+- If the second API does not answer either (and the company is not listed at
+  `/firmy`), and always for `/nips/{list}` and `POST /rachunek`, the answer is `503`
+  with `Retry-After` (the Ministry refused the query) or `502` without it (any other
+  error on the Ministry's side). Try again later.
 - Some numbers are **restricted from presentation** (a data-protection
   procedure): the response is `200` with `restricted: true`, a fixed sentence and
   a link to the Ministry of Finance search, and no data. Tell the user to check
