@@ -1,4 +1,4 @@
-# skanfirmy.pl — MCP server
+# skanfirmy.pl: MCP server
 
 A free, stateless **MCP (Model Context Protocol) server** that lets AI agents
 verify **Polish companies** and validate EU VAT numbers directly from official
@@ -12,7 +12,7 @@ limits apply (see [Limits and personal data](#limits-and-personal-data)).
   need an API key.
 - Also usable as plain REST for crawlers/agents that can't speak MCP.
 
-Made by **[Bartosz Kuć](https://skanfirmy.pl)** — the same person behind
+Made by **[Bartosz Kuć](https://skanfirmy.pl)**, who also runs
 [skanfirmy.pl](https://skanfirmy.pl) and the
 [otwarteAPI.pl](https://otwarteapi.pl) catalog of Polish & EU public APIs.
 
@@ -28,7 +28,7 @@ Made by **[Bartosz Kuć](https://skanfirmy.pl)** — the same person behind
 | `generuj_mikrorachunek` | Individual tax micro-account (PIT/CIT/VAT) from a NIP; the formula for a PESEL is in the tool description, to compute locally |
 | `szukaj_pkd` | Search the PKD 2025 business-activity classification |
 | `oblicz_odsetki` | Statutory / commercial (B2B) late-payment interest calculator |
-| `szukaj_katalog_api` | Search [otwarteAPI.pl](https://otwarteapi.pl) — a catalog of other public PL/EU APIs |
+| `szukaj_katalog_api` | Search [otwarteAPI.pl](https://otwarteapi.pl), a catalog of other public PL/EU APIs |
 
 Monitoring tools (need a skanfirmy API key, which you get after confirming a
 sign-up at [skanfirmy.pl/monitoring](https://skanfirmy.pl/monitoring)):
@@ -44,7 +44,18 @@ sign-up at [skanfirmy.pl/monitoring](https://skanfirmy.pl/monitoring)):
   not for bulk data harvesting.
 - **Source limits.** The Ministry of Finance White List API has its own daily
   limits (search: 100 queries a day, up to 30 NIPs each), shared by all users
-  of the service. When they run out, lookups answer HTTP 503 until the next day.
+  of the service. When the full register refuses a query or does not answer,
+  `GET /nip` and the MCP tool `sprawdz_nip` ask the Ministry's status-only API: `bl`
+  is then `null` and the VAT status is in `vatStatus`. For about 180 companies listed
+  at [skanfirmy.pl/firmy](https://skanfirmy.pl/firmy), `GET /nip` adds their KRS data.
+  Bulk lookups and bank-account checks have no such fallback. When nothing can be
+  returned, REST answers HTTP 503 with `Retry-After` (limit, or an unreadable reply
+  from the Ministry) or 502 (network or server error); MCP returns an ordinary tool
+  result (not a JSON-RPC error) with `isError: true` and a message in Polish.
+- **Same-day cache.** A White List result for an entity with a KRS number may
+  come from a cache kept until the end of that day (UTC); the answer then has
+  `mfCached: true` and the time of the original query. Results for natural
+  persons are not cached on the server.
 - **Sole traders and other natural persons** (entities without a KRS number, and
   civil partnerships) get minimised data (GDPR): name, NIP, VAT status, town
   and the *number* of White List accounts. No REGON number, address,
@@ -58,13 +69,13 @@ sign-up at [skanfirmy.pl/monitoring](https://skanfirmy.pl/monitoring)):
 
 ## Connect
 
-**Any MCP client that supports remote (Streamable HTTP) servers** — point it at:
+**Any MCP client that supports remote (Streamable HTTP) servers.** Point it at:
 
 ```
 https://skanfirmy.pl/mcp
 ```
 
-**Claude Desktop / stdio-only clients** — bridge with `mcp-remote`:
+**Claude Desktop / stdio-only clients.** Bridge with `mcp-remote`:
 
 ```json
 {
@@ -95,11 +106,11 @@ curl -s https://skanfirmy.pl/mcp \
 
 For agents/crawlers that just want a URL:
 
-- `GET https://skanfirmy.pl/nip/{nip}` — VAT + KRS
-- `GET https://skanfirmy.pl/nips/{comma,separated,nips}` — bulk (≤30)
-- `GET https://skanfirmy.pl/regon/{nip}` — REGON registry data
-- `GET https://skanfirmy.pl/vies/{country}/{number}` — EU VAT (VIES)
-- `POST https://skanfirmy.pl/rachunek` — is one bank account on the White List for a NIP
+- `GET https://skanfirmy.pl/nip/{nip}`: VAT + KRS
+- `GET https://skanfirmy.pl/nips/{comma,separated,nips}`: bulk (≤30)
+- `GET https://skanfirmy.pl/regon/{nip}`: REGON registry data
+- `GET https://skanfirmy.pl/vies/{country}/{number}`: EU VAT (VIES)
+- `POST https://skanfirmy.pl/rachunek`: is one bank account on the White List for a NIP
 
 Add `?format=json` for JSON. Full docs: [skanfirmy.pl/llms.txt](https://skanfirmy.pl/llms.txt),
 OpenAPI: [skanfirmy.pl/openapi.yaml](https://skanfirmy.pl/openapi.yaml).
@@ -107,7 +118,7 @@ OpenAPI: [skanfirmy.pl/openapi.yaml](https://skanfirmy.pl/openapi.yaml).
 ## Claude Agent Skill
 
 Prefer a drop-in [Agent Skill](https://docs.claude.com/en/docs/agents-and-tools/agent-skills)?
-[`skill/`](skill/) holds **`verify-polish-company`** — a single `SKILL.md` that
+[`skill/`](skill/) holds **`verify-polish-company`**, a single `SKILL.md` that
 teaches Claude Code, the Claude apps or the Agent SDK when and how to call the
 endpoints above (no key, nothing to run beyond ordinary HTTP):
 
@@ -120,8 +131,8 @@ See [`skill/README.md`](skill/README.md) for details.
 ## Data sources
 
 VAT Register / Biała Lista (Ministry of Finance), KRS (Ministry of Justice),
-REGON / BIR (Statistics Poland — GUS), VIES (European Commission). Independent
-project — not affiliated with any of them. What the service stores and for how
+REGON / BIR (Statistics Poland, GUS), VIES (European Commission). Independent
+project, not affiliated with any of them. What the service stores and for how
 long is described in its [privacy policy](https://skanfirmy.pl/privacy).
 
 ## Author

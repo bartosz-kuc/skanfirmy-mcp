@@ -4,7 +4,7 @@ description: >-
   Verify Polish companies and contractors by NIP, KRS, or REGON; check VAT
   status and bank accounts against the Ministry of Finance White List
   (Biała Lista); look up REGON/GUS registry data; read KRS registry data; and
-  validate EU VAT numbers via VIES. Uses skanfirmy.pl's free, public API — no
+  validate EU VAT numbers via VIES. Uses skanfirmy.pl's free, public API: no
   API key and no registration (per-IP rate limits apply). Use whenever the user needs to check a Polish business, a tax ID
   (NIP), a KRS number, a REGON, a counterparty's VAT status or bank account,
   or an EU VAT number (VIES).
@@ -16,15 +16,15 @@ license: MIT
 This skill verifies Polish businesses straight from official government
 registers (Ministry of Finance, Ministry of Justice / KRS, Statistics Poland /
 GUS, and the European Commission / VIES) through **skanfirmy.pl**, a free public
-API. Every endpoint is a plain `GET` that returns JSON when you add
-`?format=json`. **No API key, no account.** The service is meant for single,
+API. Lookups are plain `GET` requests that return JSON when you add
+`?format=json`; the bank-account check is a `POST`. **No API key, no account.** The service is meant for single,
 user-driven lookups, not bulk data harvesting: REST allows at most 20 requests
 per 10 seconds from one IP address (HTTP 429 for 10 seconds above that), the MCP
 server 60 per 10 seconds.
 
 **Sole traders and other natural persons (JDG, civil partnerships) get minimised
 data** (GDPR): name, NIP, VAT status, town and the *number* of White List
-accounts — no REGON, no address, no registration date, no PKD and no list of
+accounts. There is no REGON, address, registration date, PKD or list of
 account numbers. To check one specific account of such a counterparty, use
 `POST /rachunek` (or the MCP tool `sprawdz_rachunek`). Companies (entities with a
 KRS number) get full data.
@@ -47,7 +47,7 @@ Reach for this skill when the user asks to:
 statistical register number. `VAT-UE`/VIES numbers are prefixed by a 2-letter
 country code (e.g. `DE`, `IE`, `FR`).
 
-## REST endpoints (GET, keyless)
+## REST endpoints (keyless)
 
 Call these with any HTTP client (`curl`, `fetch`, `requests`, a web-fetch
 tool). Append `?format=json` for machine-readable JSON; without it you get
@@ -58,6 +58,8 @@ crawlable HTML with embedded JSON-LD.
 | `GET https://skanfirmy.pl/nip/{nip}` | VAT status + White List (accounts) + KRS data + REGON, combined in one response (minimised for natural persons, see above) |
 | `GET https://skanfirmy.pl/nips/{list}` | The same for **up to 30** comma-separated NIPs in one call (no KRS join) |
 | `GET https://skanfirmy.pl/regon/{nip}` | REGON registry data: REGON number, official name, legal form, address (sole traders: name, form, town, activity status only) |
+| `GET https://skanfirmy.pl/krs/{krs}` | KRS data by the 10-digit KRS number: legal form, PKD, share capital, address, representation (JSON only) |
+| `GET https://skanfirmy.pl/firma-po-regon/{regon}` | Entity by a 9- or 14-digit REGON number: official name, NIP, legal form, address (not for natural persons) |
 | `POST https://skanfirmy.pl/rachunek` | Is this bank account on the White List for this NIP? JSON body `{"nip": "…", "nrb": "…"}`; returns the Ministry's `accountAssigned` (`"TAK"`/`"NIE"`) and `requestId` |
 | `GET https://skanfirmy.pl/vies/{country}/{number}` | Whether an EU VAT number is valid, plus the registered name/address |
 
@@ -70,7 +72,7 @@ curl "https://skanfirmy.pl/nip/5260250995?format=json"
 # REGON / GUS data only
 curl "https://skanfirmy.pl/regon/5260250995?format=json"
 
-# EU VAT number (VIES) — country code + number without the prefix
+# EU VAT number (VIES): country code + number without the prefix
 curl "https://skanfirmy.pl/vies/IE/6388047V?format=json"
 
 # Many NIPs at once (comma-separated, up to 30)
@@ -97,9 +99,25 @@ partnership) only `nip`, `nazwa`, `typ`, `forma`, `miejscowosc` and `status`
 ## Error handling
 
 - Unknown entity → `404`. NIP with an invalid checksum → `400`. Handle both;
-  do not assume every NIP has an entry.
-- Too many requests → `429` (wait 10 seconds). The Ministry of Finance daily
-  limit for the service exhausted → `503` with `Retry-After`.
+  do not assume every NIP has an entry. In the status-only mode below, a number
+  that is not in the register comes back as `200` with
+  `vatStatus.statusVatCode: "not_registered"`.
+- Too many requests → `429` (wait 10 seconds).
+- The full Ministry of Finance register refuses the query (daily limit) or is down →
+  `/nip/{nip}` asks a second Ministry API that gives the VAT status alone. The answer
+  is `200` with `bl: null`, `mfUnavailable: true` and the status in `vatStatus`
+  (`statusVat`, `vatActive`, `statusVatCode`). `source` is `status-only`: no name,
+  address or accounts. Say that the rest of the register data is temporarily
+  unavailable; do not report it as missing.
+- About 180 large companies from `https://skanfirmy.pl/firmy` also get their KRS data
+  in that case: `source` is `krs+status`, or `krs-only` when the status is not
+  available either.
+- If the second API does not answer either (and the company is not listed at
+  `/firmy`), and always for `/nips/{list}` and `POST /rachunek`, the answer is `503`
+  with `Retry-After` (the Ministry refused the query or sent an unreadable reply) or
+  `502` without it (network or server error). Try again later.
+- `POST /rachunek` answers `400` for a malformed NIP or account number, and `400`
+  with `mfCode` when the Ministry itself rejects the query.
 - Some numbers are **restricted from presentation** (a data-protection
   procedure): the response is `200` with `restricted: true`, a fixed sentence and
   a link to the Ministry of Finance search, and no data. Tell the user to check
@@ -113,7 +131,7 @@ partnership) only `nip`, `nazwa`, `typ`, `forma`, `miejscowosc` and `status`
 If you speak the Model Context Protocol, connect to the server instead of
 calling REST by hand:
 
-`POST https://skanfirmy.pl/mcp` — stateless Streamable HTTP, JSON-RPC 2.0,
+`POST https://skanfirmy.pl/mcp`: stateless Streamable HTTP, JSON-RPC 2.0,
 no key, 60 requests per 10 seconds from one IP address. Tools: `sprawdz_nip`, `sprawdz_lista_nip`, `sprawdz_regon`,
 `sprawdz_vies`, `sprawdz_rachunek`, `generuj_mikrorachunek`, `szukaj_pkd`,
 `oblicz_odsetki`, `szukaj_katalog_api`. A model-readable endpoint map lives at
@@ -127,7 +145,7 @@ curl -s https://skanfirmy.pl/mcp \
 
 ## Source & disclaimer
 
-Data comes directly from official registers — Ministry of Finance (VAT White
+Data comes directly from official registers: Ministry of Finance (VAT White
 List), Ministry of Justice (KRS), Statistics Poland / GUS (REGON), and the
 European Commission (VIES). skanfirmy.pl is an independent tool, not an official
 government API; scope and freshness match the underlying registers. Present
