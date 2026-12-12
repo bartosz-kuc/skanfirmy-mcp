@@ -99,15 +99,18 @@ partnership) only `nip`, `nazwa`, `typ`, `forma`, `miejscowosc` and `status`
 - Unknown entity → `404`. NIP with an invalid checksum → `400`. Handle both;
   do not assume every NIP has an entry.
 - Too many requests → `429` (wait 10 seconds).
-- The Ministry of Finance refuses the full register (daily limit) or it is down →
-  `/nip/{nip}` still answers `200` with the VAT status alone: `bl` is `null`,
-  `mfUnavailable` is `true` and the status is in `vatStatus` (`statusVat`,
-  `vatActive`, `statusVatCode`). `source` is then `status-only` (no name, address
-  or accounts) or `krs+status` (KRS data as well). Say that the rest of the
-  register data is temporarily unavailable; do not report it as missing. Only
-  when the status cannot be read either, `/nip/{nip}` answers with KRS data alone
-  (`source: "krs-only"`) for some large companies, or `503`. `/nips/{list}` and
-  `POST /rachunek` answer `503` with `Retry-After` straight away.
+- The full Ministry of Finance register refuses the query (daily limit) or is down →
+  `/nip/{nip}` asks a second Ministry API that gives the VAT status alone. The answer
+  is `200` with `bl: null`, `mfUnavailable: true` and the status in `vatStatus`
+  (`statusVat`, `vatActive`, `statusVatCode`). `source` is `status-only`: no name,
+  address or accounts. Say that the rest of the register data is temporarily
+  unavailable; do not report it as missing.
+- About 180 large companies from `https://skanfirmy.pl/firmy` also get their KRS data
+  in that case: `source` is `krs+status`, or `krs-only` when the status is not
+  available either.
+- If the second API does not answer, and always for `/nips/{list}` and
+  `POST /rachunek`, the answer is `503` with `Retry-After` (the Ministry refused) or
+  `502` without it (network error or a Ministry server error). Try again later.
 - Some numbers are **restricted from presentation** (a data-protection
   procedure): the response is `200` with `restricted: true`, a fixed sentence and
   a link to the Ministry of Finance search, and no data. Tell the user to check

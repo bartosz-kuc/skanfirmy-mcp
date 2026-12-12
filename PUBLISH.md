@@ -19,4 +19,4 @@
    curl -s "https://registry.modelcontextprotocol.io/v0/servers?search=io.github.bartosz-kuc/skanfirmy" | jq .
    ```
 
-The registry keeps `description` to 100 characters.
+The registry limits `description` to 100 characters.

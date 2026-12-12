@@ -44,10 +44,12 @@ sign-up at [skanfirmy.pl/monitoring](https://skanfirmy.pl/monitoring)):
   not for bulk data harvesting.
 - **Source limits.** The Ministry of Finance White List API has its own daily
   limits (search: 100 queries a day, up to 30 NIPs each), shared by all users
-  of the service. When the full register refuses a query, `GET /nip` and the MCP
-  tool `sprawdz_nip` still return the VAT status alone, from the Ministry's
-  status-only API: `bl` is then `null` and the status is in `vatStatus`. Bulk
-  lookups and bank-account checks have no such fallback and answer HTTP 503.
+  of the service. When the full register refuses a query or does not answer, `GET /nip` and the
+  MCP tool `sprawdz_nip` ask the Ministry's status-only API and return just the VAT
+  status: `bl` is then `null` and the status is in `vatStatus`. Bulk lookups and
+  bank-account checks have no such fallback. REST then answers HTTP 503 (limit,
+  with `Retry-After`) or 502 (the Ministry is down); MCP returns a normal result
+  with `isError: true` and a message in Polish.
 - **Same-day cache.** A White List result for an entity with a KRS number may
   come from a cache kept until the end of that day (UTC); the answer then has
   `mfCached: true` and the time of the original query. Results for natural
