@@ -98,8 +98,8 @@ partnership) only `nip`, `nazwa`, `typ`, `forma`, `miejscowosc` and `status`
 
 - Unknown entity → `404`. NIP with an invalid checksum → `400`. Handle both;
   do not assume every NIP has an entry. In the status-only mode below, a number
-  that is not in the register comes back as `200` with `statusVatCode:
-  "not_registered"`.
+  that is not in the register comes back as `200` with
+  `vatStatus.statusVatCode: "not_registered"`.
 - Too many requests → `429` (wait 10 seconds).
 - The full Ministry of Finance register refuses the query (daily limit) or is down →
   `/nip/{nip}` asks a second Ministry API that gives the VAT status alone. The answer
@@ -112,8 +112,10 @@ partnership) only `nip`, `nazwa`, `typ`, `forma`, `miejscowosc` and `status`
   available either.
 - If the second API does not answer either (and the company is not listed at
   `/firmy`), and always for `/nips/{list}` and `POST /rachunek`, the answer is `503`
-  with `Retry-After` (the Ministry refused the query) or `502` without it (any other
-  error on the Ministry's side). Try again later.
+  with `Retry-After` (the Ministry refused the query or sent an unreadable reply) or
+  `502` without it (network or server error). Try again later.
+- `POST /rachunek` answers `400` with `mfCode` when the Ministry rejects the query
+  itself, for example because of a wrong account number.
 - Some numbers are **restricted from presentation** (a data-protection
   procedure): the response is `200` with `restricted: true`, a fixed sentence and
   a link to the Ministry of Finance search, and no data. Tell the user to check

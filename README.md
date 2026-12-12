@@ -49,9 +49,9 @@ sign-up at [skanfirmy.pl/monitoring](https://skanfirmy.pl/monitoring)):
   is then `null` and the VAT status is in `vatStatus`. For about 180 companies listed
   at [skanfirmy.pl/firmy](https://skanfirmy.pl/firmy), `GET /nip` adds their KRS data.
   Bulk lookups and bank-account checks have no such fallback. When nothing can be
-  returned, REST answers HTTP 503 with `Retry-After` (limit) or 502 (any other
-  Ministry error); MCP returns an ordinary tool result (not a JSON-RPC error) with
-  `isError: true` and a message in Polish.
+  returned, REST answers HTTP 503 with `Retry-After` (limit, or an unreadable reply
+  from the Ministry) or 502 (network or server error); MCP returns an ordinary tool
+  result (not a JSON-RPC error) with `isError: true` and a message in Polish.
 - **Same-day cache.** A White List result for an entity with a KRS number may
   come from a cache kept until the end of that day (UTC); the answer then has
   `mfCached: true` and the time of the original query. Results for natural
