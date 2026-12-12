@@ -1,8 +1,8 @@
-# verify-polish-company — a Claude Agent Skill
+# verify-polish-company: a Claude Agent Skill
 
 A single [Agent Skill](https://docs.claude.com/en/docs/agents-and-tools/agent-skills)
 that teaches Claude (Claude Code, the Claude apps, or the Agent SDK) how to
-verify Polish companies through **[skanfirmy.pl](https://skanfirmy.pl)** — the
+verify Polish companies through **[skanfirmy.pl](https://skanfirmy.pl)**, the
 same free, keyless API this repository documents.
 
 It covers:
@@ -16,7 +16,7 @@ It covers:
 - **bulk** checks of up to 30 NIPs in one call,
 - and the equivalent **MCP** tools at `https://skanfirmy.pl/mcp`.
 
-No API key, no account, no signup — the skill is just instructions; nothing is
+No API key, no account, no signup: the skill is just instructions, and nothing is
 installed or run beyond ordinary HTTP calls to the public endpoints. Per-IP rate
 limits apply: 20 requests per 10 seconds for REST, 60 for MCP.
 
@@ -25,7 +25,7 @@ limits apply: 20 requests per 10 seconds for REST, 60 for MCP.
 ```bash
 git clone https://github.com/bartosz-kuc/skanfirmy-mcp
 
-# Claude Code — personal skills (all projects)
+# Claude Code: personal skills (all projects)
 mkdir -p ~/.claude/skills
 cp -R skanfirmy-mcp/skill ~/.claude/skills/verify-polish-company
 
@@ -35,7 +35,7 @@ cp -R skanfirmy-mcp/skill .claude/skills/verify-polish-company
 ```
 
 Then start (or restart) Claude Code. The skill auto-loads when a task matches
-its description — e.g. *"is NIP 5260250995 an active VAT payer?"* or
+its description, e.g. *"is NIP 5260250995 an active VAT payer?"* or
 *"check this contractor's bank account on the White List"*.
 
 For the Claude apps / Agent SDK, add the skill through that surface's skills
@@ -56,6 +56,6 @@ MCP server is documented in the [repository README](../README.md).
 
 ## License
 
-MIT — free to use, copy and adapt. Data belongs to the respective public
+MIT: free to use, copy and adapt. Data belongs to the respective public
 registers (Ministry of Finance, Ministry of Justice, Statistics Poland /
 GUS, European Commission).
