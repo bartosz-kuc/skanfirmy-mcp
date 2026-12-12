@@ -16,8 +16,8 @@ license: MIT
 This skill verifies Polish businesses straight from official government
 registers (Ministry of Finance, Ministry of Justice / KRS, Statistics Poland /
 GUS, and the European Commission / VIES) through **skanfirmy.pl**, a free public
-API. Every endpoint is a plain `GET` that returns JSON when you add
-`?format=json`. **No API key, no account.** The service is meant for single,
+API. Lookups are plain `GET` requests that return JSON when you add
+`?format=json`; the bank-account check is a `POST`. **No API key, no account.** The service is meant for single,
 user-driven lookups, not bulk data harvesting: REST allows at most 20 requests
 per 10 seconds from one IP address (HTTP 429 for 10 seconds above that), the MCP
 server 60 per 10 seconds.
@@ -47,7 +47,7 @@ Reach for this skill when the user asks to:
 statistical register number. `VAT-UE`/VIES numbers are prefixed by a 2-letter
 country code (e.g. `DE`, `IE`, `FR`).
 
-## REST endpoints (GET, keyless)
+## REST endpoints (keyless)
 
 Call these with any HTTP client (`curl`, `fetch`, `requests`, a web-fetch
 tool). Append `?format=json` for machine-readable JSON; without it you get
@@ -58,6 +58,8 @@ crawlable HTML with embedded JSON-LD.
 | `GET https://skanfirmy.pl/nip/{nip}` | VAT status + White List (accounts) + KRS data + REGON, combined in one response (minimised for natural persons, see above) |
 | `GET https://skanfirmy.pl/nips/{list}` | The same for **up to 30** comma-separated NIPs in one call (no KRS join) |
 | `GET https://skanfirmy.pl/regon/{nip}` | REGON registry data: REGON number, official name, legal form, address (sole traders: name, form, town, activity status only) |
+| `GET https://skanfirmy.pl/krs/{krs}` | KRS data by the 10-digit KRS number: legal form, PKD, share capital, address, representation (JSON only) |
+| `GET https://skanfirmy.pl/firma-po-regon/{regon}` | Entity by a 9- or 14-digit REGON number: official name, NIP, legal form, address (not for natural persons) |
 | `POST https://skanfirmy.pl/rachunek` | Is this bank account on the White List for this NIP? JSON body `{"nip": "…", "nrb": "…"}`; returns the Ministry's `accountAssigned` (`"TAK"`/`"NIE"`) and `requestId` |
 | `GET https://skanfirmy.pl/vies/{country}/{number}` | Whether an EU VAT number is valid, plus the registered name/address |
 
@@ -114,8 +116,8 @@ partnership) only `nip`, `nazwa`, `typ`, `forma`, `miejscowosc` and `status`
   `/firmy`), and always for `/nips/{list}` and `POST /rachunek`, the answer is `503`
   with `Retry-After` (the Ministry refused the query or sent an unreadable reply) or
   `502` without it (network or server error). Try again later.
-- `POST /rachunek` answers `400` with `mfCode` when the Ministry rejects the query
-  itself, for example because of a wrong account number.
+- `POST /rachunek` answers `400` for a malformed NIP or account number, and `400`
+  with `mfCode` when the Ministry itself rejects the query.
 - Some numbers are **restricted from presentation** (a data-protection
   procedure): the response is `200` with `restricted: true`, a fixed sentence and
   a link to the Ministry of Finance search, and no data. Tell the user to check
